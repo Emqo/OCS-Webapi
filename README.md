@@ -31,7 +31,7 @@
 
 打包完成后，`target/` 目录中包含：
 
-- `ocs-webapi-0.0.5.jar`：程序主 jar 包
+- `ocs-webapi-0.0.6.jar`：程序主 jar 包
 - `application.yml`：默认配置文件，包含 API key、模型、安全鉴权、多模态视觉及知识库配置
 
 ---
@@ -119,12 +119,12 @@ spring:
 
 Release 页面提供三种运行方式（均与同目录的 `application.yml` 及 `knowledge/` 文件夹配合使用）：
 
-1. **Windows 绿色免装 Java 版**：下载 `ocs-webapi-0.0.5-win-x64.zip`，解压后填好 `application.yml` 中的 `deepseek.api.key`，直接双击 `ocs-webapi.exe`。
-2. **Windows 单文件 EXE（需本机 Java 17+）**：下载 `ocs-webapi-0.0.5.exe` 与 `application.yml` 放同一目录，双击运行。
-3. **跨平台 JAR（需 Java 17+）**：下载 `ocs-webapi-0.0.5.jar` 与 `application.yml` 放同一目录，执行：
+1. **Windows 绿色免装 Java 版**：下载 `ocs-webapi-0.0.6-win-x64.zip`，解压后填好 `application.yml` 中的 `deepseek.api.key`，直接双击 `ocs-webapi.exe`。
+2. **Windows 单文件 EXE（需本机 Java 17+）**：下载 `ocs-webapi-0.0.6.exe` 与 `application.yml` 放同一目录，双击运行。
+3. **跨平台 JAR（需 Java 17+）**：下载 `ocs-webapi-0.0.6.jar` 与 `application.yml` 放同一目录，执行：
 
 ```bash
-java -jar ocs-webapi-0.0.5.jar
+java -jar ocs-webapi-0.0.6.jar
 ```
 
 程序启动后，会监听配置文件中指定的端口（默认 8080），自动扫描 `./knowledge` 文件夹并提供题库接口。

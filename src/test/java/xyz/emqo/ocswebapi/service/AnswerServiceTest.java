@@ -251,4 +251,52 @@ class AnswerServiceTest {
         server.verify();
     }
 
+    @Test
+    void retriesOnBlankContentAndSucceeds() {
+        KnowledgeService kb = createKnowledgeService();
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(once(), requestTo("https://api.deepseek.test/chat/completions"))
+                .andRespond(withSuccess("""
+                        {"choices":[{"message":{"content":""},"finish_reason":"stop"}]}
+                        """, MediaType.APPLICATION_JSON));
+        server.expect(once(), requestTo("https://api.deepseek.test/chat/completions"))
+                .andRespond(withSuccess("""
+                        {"choices":[{"message":{"content":"厚德博学"},"finish_reason":"stop"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        AnswerService service = new AnswerService(createDeepSeekConfig(), builder.build(), objectMapper, kb);
+        SearchRequest req = new SearchRequest();
+        req.setTitle("你对校训有何感受?");
+        req.setType("completion");
+
+        ApiResponse resp = service.searchAnswer(req);
+        assertEquals(1, resp.getCode());
+        assertEquals("厚德博学", resp.getData().getAnswer());
+        server.verify();
+    }
+
+    @Test
+    void doesNotRetryOnContentFilter() {
+        KnowledgeService kb = createKnowledgeService();
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(once(), requestTo("https://api.deepseek.test/chat/completions"))
+                .andRespond(withSuccess("""
+                        {"choices":[{"message":{"content":""},"finish_reason":"content_filter"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        AnswerService service = new AnswerService(createDeepSeekConfig(), builder.build(), objectMapper, kb);
+        SearchRequest req = new SearchRequest();
+        req.setTitle("敏感测试");
+        req.setType("completion");
+
+        ApiResponse resp = service.searchAnswer(req);
+        assertEquals(0, resp.getCode());
+        assertEquals(true, resp.getMessage().contains("content_filter"));
+        server.verify();
+    }
+
 }

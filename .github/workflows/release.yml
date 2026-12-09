@@ -143,9 +143,9 @@ jobs:
           # __TAG__ · 适配 OCS 图片/公式题多模态协议
 
           ## 新增与优化
-          - **适配 OCS 新版图片/公式题优化协议**：`POST /api/search` 新增接收 `images`（base64 图片数组）、`suggestion_title`、`suggestion_options` 字段，导入新版题库配置即可消除 OCS 图片题兼容性警告
-          - **多模态看图/公式解题**：新增 `deepseek.api.vision` 配置（支持 OpenAI 兼容 `image_url` 协议），主模型支持视觉可直接开启，也可单独配置视觉模型（如 Qwen-VL / Gemini / GPT-4o）；未开启时自动平滑降级为纯文本作答
-          - **图片指纹缓存隔离**：带图题目使用图片内容 SHA-256 指纹参与缓存 Key，同题干不同图片的题目不会串答案
+          - **模型返回空正文自动重试与诊断**：上游 HTTP 200 偶发返回空 `content` 或思考模式耗尽 `max_tokens` 时自动触发指数退避重试，并在日志中明确输出 `finish_reason` 与清洗后最终答案（`content_filter` 快速失败不浪费重试）
+          - **PDF 中文折行空格清洗**：自动合并 PDF 排版折行导致的中文间多余空格/换行，提升 BM25 分词召回率与简答/填空输出整洁度
+          - **适配 OCS 新版图片/公式题优化协议**：`POST /api/search` 接收 `images`（base64 图片数组）、`suggestion_title`、`suggestion_options`，支持 `deepseek.api.vision` 多模态看图解题与纯文本平滑降级
           - **本地文件夹知识库（纯 RAG）**：支持 `.txt` / `.md` / `.json` / `.csv` / `.pdf` / `.docx` / `.xlsx`、子目录递归扫描与自动热重载
 
           ## OCS 最新题库配置（支持图片/公式优化）

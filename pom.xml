@@ -10,7 +10,7 @@
 	</parent>
 	<groupId>xyz.emqo</groupId>
 	<artifactId>ocs-webapi</artifactId>
-	<version>0.0.5</version>
+	<version>0.0.6</version>
 	<name>ocs-webapi</name>
 	<description>OCS-Webapi: 适用于OCS网课助手的基于DeepSeek的题库API(支持本地知识库RAG)</description>
 	<url/>

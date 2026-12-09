@@ -13,12 +13,16 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 /**
- * PDF 解析器(.pdf): 使用 PDFBox 3.x 提取正文文本
+ * PDF 解析器(.pdf): 使用 PDFBox 3.x 提取正文文本, 并清理 PDF 折行导致的中文间多余空格
  */
 @Component
 public class PdfDocumentParser implements DocumentParser {
 
     private static final Pattern PARAGRAPH_SPLIT = Pattern.compile("\\R[ \\t]*\\R+");
+    private static final Pattern CJK_LINE_WRAP = Pattern.compile(
+            "(?<=[\\p{IsHan}，。、；：！？（）【】《》“”‘’])[ \\t]*\\R[ \\t]*(?=[\\p{IsHan}，。、；：！？（）【】《》“”‘’])");
+    private static final Pattern CJK_INNER_SPACE = Pattern.compile(
+            "(?<=[\\p{IsHan}])[ \\t]+(?=[\\p{IsHan}])");
 
     @Override
     public Set<String> supportedExtensions() {
@@ -39,13 +43,22 @@ public class PdfDocumentParser implements DocumentParser {
             }
             List<String> paragraphs = new ArrayList<>();
             for (String part : PARAGRAPH_SPLIT.split(text)) {
-                String trimmed = part.trim();
-                if (!trimmed.isEmpty()) {
-                    paragraphs.add(trimmed);
+                String cleaned = cleanPdfParagraph(part);
+                if (!cleaned.isEmpty()) {
+                    paragraphs.add(cleaned);
                 }
             }
             return paragraphs;
         }
+    }
+
+    static String cleanPdfParagraph(String raw) {
+        if (raw == null || raw.isBlank()) {
+            return "";
+        }
+        String s = CJK_LINE_WRAP.matcher(raw).replaceAll("");
+        s = CJK_INNER_SPACE.matcher(s).replaceAll("");
+        return s.trim();
     }
 
 }

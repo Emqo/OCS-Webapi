@@ -146,7 +146,9 @@ public class AnswerService {
         if (answer.isBlank()) {
             throw new IllegalStateException("模型返回内容清洗后为空");
         }
-        log.debug("清洗后的答案: {}", answer);
+        if (!answer.equals(rawAnswer)) {
+            log.info("答案清洗完成 - 原始: {} -> 返回: {}", abbreviate(rawAnswer, 80), abbreviate(answer, 120));
+        }
 
         String questionOut = !isBlankOrPlaceholder(displayQuestion) ? displayQuestion : effectiveTitle;
         return ApiResponse.builder()
@@ -389,23 +391,36 @@ public class AnswerService {
         }
 
         if (response == null || response.getChoices() == null || response.getChoices().isEmpty()
-                || response.getChoices().get(0).getMessage() == null
-                || response.getChoices().get(0).getMessage().getContent() == null
-                || response.getChoices().get(0).getMessage().getContent().isBlank()) {
-            throw new RuntimeException("API调用失败或返回为空");
+                || response.getChoices().get(0).getMessage() == null) {
+            throw new RetryableApiException("API调用返回为空(无有效 choices)", null);
         }
 
         DeepSeekResponse.Choice choice = response.getChoices().get(0);
+        String content = choice.getMessage().getContent();
+        String finishReason = choice.getFinishReason();
+        if (content == null || content.isBlank()) {
+            if ("content_filter".equalsIgnoreCase(finishReason)) {
+                throw new RuntimeException("模型拒绝作答: 触发内容安全过滤(content_filter)");
+            }
+            boolean hasReasoning = choice.getMessage().getReasoningContent() != null
+                    && !choice.getMessage().getReasoningContent().isBlank();
+            if ("length".equalsIgnoreCase(finishReason) && hasReasoning) {
+                throw new RetryableApiException(
+                        "思考过程耗尽 max_tokens 导致正文为空(finish_reason=length, 建议调大 deepseek.api.max-tokens)", null);
+            }
+            throw new RetryableApiException("API返回正文为空(finish_reason=" + finishReason + ")", null);
+        }
+
         long costMs = System.currentTimeMillis() - startMs;
         Integer totalTokens = response.getUsage() != null ? response.getUsage().getTotalTokens() : null;
-        log.info("模型作答完成 - model: {}, vision: {}, 耗时: {}ms, tokens: {}, finish_reason: {}, 答案: {}",
-                target.model(), target.vision(), costMs, totalTokens, choice.getFinishReason(),
-                abbreviate(choice.getMessage().getContent().trim(), 120));
-        if ("length".equals(choice.getFinishReason())) {
+        log.info("模型作答完成 - model: {}, vision: {}, 耗时: {}ms, tokens: {}, finish_reason: {}, 原始答案: {}",
+                target.model(), target.vision(), costMs, totalTokens, finishReason,
+                abbreviate(content.trim(), 120));
+        if ("length".equals(finishReason)) {
             log.warn("回答因达到 max_tokens 上限被截断, 可调大 deepseek.api.max-tokens");
         }
 
-        return choice.getMessage().getContent().trim();
+        return content.trim();
     }
 
     /**

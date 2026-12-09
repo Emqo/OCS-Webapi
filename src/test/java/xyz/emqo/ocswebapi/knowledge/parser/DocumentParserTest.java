@@ -138,4 +138,11 @@ class DocumentParserTest {
         assertTrue(xlsxSegments.get(0).contains("结论: 80"));
     }
 
+    @Test
+    void pdfCleanParagraphRemovesCjkLineWrapSpacesButKeepsEnglishSpaces() {
+        String raw = "从自身成长和学校发展的\n角度提出合理化建议，培育 专业技能与 TCP protocol 知识。";
+        String cleaned = PdfDocumentParser.cleanPdfParagraph(raw);
+        assertEquals("从自身成长和学校发展的角度提出合理化建议，培育专业技能与 TCP protocol 知识。", cleaned);
+    }
+
 }
