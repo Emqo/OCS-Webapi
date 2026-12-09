@@ -10,9 +10,9 @@
 	</parent>
 	<groupId>xyz.emqo</groupId>
 	<artifactId>ocs-webapi</artifactId>
-	<version>0.0.3</version>
+	<version>0.0.4</version>
 	<name>ocs-webapi</name>
-	<description>OCS-Webapi: 适用于OCS网课助手的基于DeepSeek的题库API</description>
+	<description>OCS-Webapi: 适用于OCS网课助手的基于DeepSeek的题库API(支持本地知识库RAG)</description>
 	<url/>
 	<licenses>
 		<license/>
@@ -35,11 +35,6 @@
 			<artifactId>spring-boot-starter-web</artifactId>
 		</dependency>
 		<dependency>
-			<groupId>org.springframework.boot</groupId>
-			<artifactId>spring-boot-starter-webflux</artifactId>
-		</dependency>
-
-		<dependency>
 			<groupId>org.projectlombok</groupId>
 			<artifactId>lombok</artifactId>
 			<optional>true</optional>
@@ -50,19 +45,19 @@
 			<scope>test</scope>
 		</dependency>
 		<dependency>
-			<groupId>io.projectreactor</groupId>
-			<artifactId>reactor-test</artifactId>
-			<scope>test</scope>
-		</dependency>
-		<dependency>
 			<groupId>com.github.ben-manes.caffeine</groupId>
 			<artifactId>caffeine</artifactId>
 		</dependency>
-        <dependency>
-            <groupId>com.alibaba.fastjson2</groupId>
-            <artifactId>fastjson2</artifactId>
-            <version>2.0.59</version>
-        </dependency>
+		<dependency>
+			<groupId>org.apache.pdfbox</groupId>
+			<artifactId>pdfbox</artifactId>
+			<version>3.0.3</version>
+		</dependency>
+		<dependency>
+			<groupId>org.apache.poi</groupId>
+			<artifactId>poi-ooxml</artifactId>
+			<version>5.3.0</version>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -118,5 +113,50 @@
 		</plugins>
 
 	</build>
+
+	<profiles>
+		<profile>
+			<id>win-exe</id>
+			<build>
+				<plugins>
+					<plugin>
+						<groupId>com.akathist.maven.plugins.launch4j</groupId>
+						<artifactId>launch4j-maven-plugin</artifactId>
+						<version>2.5.1</version>
+						<executions>
+							<execution>
+								<id>l4j-clui</id>
+								<phase>package</phase>
+								<goals>
+									<goal>launch4j</goal>
+								</goals>
+								<configuration>
+									<headerType>console</headerType>
+									<jar>${project.build.directory}/${project.build.finalName}.jar</jar>
+									<outfile>${project.build.directory}/${project.build.finalName}.exe</outfile>
+									<errTitle>OCS-Webapi</errTitle>
+									<chdir>.</chdir>
+									<jre>
+										<minVersion>17</minVersion>
+									</jre>
+									<versionInfo>
+										<fileVersion>${project.version}.0</fileVersion>
+										<txtFileVersion>${project.version}</txtFileVersion>
+										<fileDescription>OCS-Webapi DeepSeek AI Question Bank API</fileDescription>
+										<copyright>Emqo</copyright>
+										<productVersion>${project.version}.0</productVersion>
+										<txtProductVersion>${project.version}</txtProductVersion>
+										<productName>OCS-Webapi</productName>
+										<internalName>ocs-webapi</internalName>
+										<originalFilename>${project.build.finalName}.exe</originalFilename>
+									</versionInfo>
+								</configuration>
+							</execution>
+						</executions>
+					</plugin>
+				</plugins>
+			</build>
+		</profile>
+	</profiles>
 
 </project>

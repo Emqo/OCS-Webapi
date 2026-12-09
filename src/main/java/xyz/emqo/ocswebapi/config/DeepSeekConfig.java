@@ -51,9 +51,31 @@ public class DeepSeekConfig {
     private int timeoutSeconds = 60;
 
     /**
+     * 429 / 5xx / 瞬时网络错误最大重试次数
+     */
+    private int maxRetries = 2;
+
+    /**
+     * 上游 DeepSeek API 最大并发请求数(<=0 表示不限制)
+     */
+    private int maxConcurrency = 8;
+
+    /**
      * 答案缓存配置
      */
     private Cache cache = new Cache();
+
+    public int effectiveTimeoutSeconds() {
+        return timeoutSeconds > 0 ? timeoutSeconds : 60;
+    }
+
+    public int effectiveMaxTokens() {
+        return maxTokens != null && maxTokens > 0 ? maxTokens : 1024;
+    }
+
+    public int effectiveMaxRetries() {
+        return Math.max(0, Math.min(maxRetries, 5));
+    }
 
     @Data
     public static class Cache {
@@ -72,6 +94,14 @@ public class DeepSeekConfig {
          * 缓存过期时间(小时)
          */
         private long expireHours = 24;
+
+        public long effectiveMaxSize() {
+            return maxSize > 0 ? maxSize : 1000;
+        }
+
+        public long effectiveExpireHours() {
+            return expireHours > 0 ? expireHours : 24;
+        }
     }
 
 }

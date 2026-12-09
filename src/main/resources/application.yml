@@ -1,6 +1,12 @@
-
 server:
   port: 8080
+
+api:
+  # 可选接口访问密钥(留空则不开启鉴权, 公网部署强烈建议设置)
+  # 支持 Authorization: Bearer <token> / X-API-Key: <token> / URL 参数 ?token=<token>
+  auth-token: ""
+  # 允许跨域的来源列表(逗号分隔, 默认 * 兼容 OCS 浏览器脚本)
+  cors-allowed-origins: "*"
 
 deepseek:
   api:
@@ -8,7 +14,7 @@ deepseek:
     key: REPLACE_WITH_YOUR_KEY
     # DeepSeek 官方 OpenAI 兼容协议地址
     url: https://api.deepseek.com/chat/completions
-    # 模型: deepseek-flash(默认, 快且便宜) / deepseek-v4-pro(更强, 更贵更慢)
+    # 模型: deepseek-flash(默认, 快且便宜) / deepseek-v4-pro(更强, 更贵更慢), 也可按平台实际模型名填写
     model: deepseek-flash
     # 采样温度(thinking 为 true 时无效, 不会发送)
     temperature: 1.0
@@ -18,11 +24,37 @@ deepseek:
     thinking: false
     # 调用 DeepSeek 的响应超时(秒)
     timeout-seconds: 60
+    # 遇到 429 / 5xx / 瞬时网络错误时的最大重试次数(0 表示不重试)
+    max-retries: 2
+    # 上游 DeepSeek API 最大并发请求数(0 或负数表示不限制)
+    max-concurrency: 8
     cache:
       # 内存答案缓存: 同题不重复调用 API
       enabled: true
       max-size: 1000
       expire-hours: 24
+
+knowledge:
+  # 是否启用本地文件夹知识库(纯 RAG 增强)
+  enabled: true
+  # 知识库目录路径(支持子目录递归扫描; 放进文件夹的文件即为知识库)
+  dir: ./knowledge
+  # 是否自动监听文件夹变动并热重载
+  auto-reload: true
+  # 目录变动检查周期(秒)
+  reload-interval-seconds: 5
+  # 单个知识片段的目标字符数
+  chunk-size: 500
+  # 相邻片段重叠字符数(防止跨段丢信息)
+  chunk-overlap: 80
+  # 每次检索注入 Prompt 的最相关片段数量
+  top-k: 4
+  # 最低相关性得分阈值(低于该值不注入, 避免无关资料干扰作答)
+  min-score: 0.15
+  # 注入 Prompt 的知识库上下文总字符数上限
+  max-context-chars: 2500
+  # 单个文件最大大小限制(MB)
+  max-file-size-mb: 20
 
 spring:
   application:

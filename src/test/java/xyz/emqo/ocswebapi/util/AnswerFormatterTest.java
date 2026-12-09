@@ -191,4 +191,27 @@ class AnswerFormatterTest {
         }
     }
 
+    @Test
+    void singleSupportsInlineOptionsFormat() {
+        String inlineOptions = "A. 甲 B. 乙 C. 丙 D. 丁";
+        assertEquals("C", AnswerFormatter.format("single", "C", inlineOptions));
+        assertEquals("B", AnswerFormatter.format("single", "乙", inlineOptions));
+    }
+
+    @Test
+    void singleHandlesNegativeContextBeforeCorrectAnswer() {
+        assertEquals("A", AnswerFormatter.format("single", "B不对，应该是A", CHOICE_OPTIONS));
+    }
+
+    @Test
+    void completionPreservesMathMultiplicationAsterisks() {
+        assertEquals("a * b * c", AnswerFormatter.format("completion", "a * b * c", null));
+        assertEquals("斜体内容", AnswerFormatter.format("completion", "*斜体内容*", null));
+    }
+
+    @Test
+    void otherReplacesOcsSeparators() {
+        assertEquals("甲，乙，丙", AnswerFormatter.format("other", "甲;乙|丙", null));
+    }
+
 }

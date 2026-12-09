@@ -39,7 +39,7 @@ public final class AnswerFormatter {
     private static final Pattern HORIZONTAL_RULE = Pattern.compile("(?m)^[ \\t]*(?:-{3,}|\\*{3,}|_{3,})[ \\t]*$");
     private static final Pattern LIST_MARKER = Pattern.compile("(?m)^[ \\t]*(?:[-+*•]|\\d{1,3}[.)、．])[ \\t]+");
     private static final Pattern BOLD = Pattern.compile("\\*\\*|__|~~");
-    private static final Pattern ITALIC_STAR = Pattern.compile("\\*([^*\\n]+)\\*");
+    private static final Pattern ITALIC_STAR = Pattern.compile("\\*(?!\\s)([^*\\n]+?)(?<!\\s)\\*");
     private static final Pattern ANSWER_PREFIX_LINE = Pattern.compile("(?m)^[ \\t]*(?:正确答案|答案|答)[ \\t]*[:：][ \\t]*");
     private static final Pattern ANSWER_VERB_PREFIX =
             Pattern.compile("^(?:正确答案|答案|答)[ \\t]*(?:[:：]|是|为)[ \\t]*[:：]?[ \\t]*");
@@ -47,8 +47,10 @@ public final class AnswerFormatter {
     private static final Pattern STANDALONE_LETTER = Pattern.compile("(?<![A-Za-z])([A-Za-z])(?![A-Za-z])");
     private static final Pattern COMPACT_LETTERS = Pattern.compile("(?<![A-Za-z])([A-Za-z]{2,})(?![A-Za-z])");
     private static final Pattern EXPLICIT_LETTER = Pattern.compile(
-            "(?i)(?:正确答案|答案|选|应选|选择|应为|正确选项)\\s*[:：是为]?\\s*[（(【\\[]?\\s*([A-Za-z])(?![A-Za-z])");
+            "(?i)(?:正确答案|答案|应该是|应该选|应选|应为|正确选项|选项为|选项是|选择|选)\\s*[:：是为]?\\s*[（(【\\[]?\\s*([A-Za-z])(?![A-Za-z])");
     private static final Pattern OPTION_MARKER = Pattern.compile("^[ \\t]*([A-Za-z])[.、)．）:：][ \\t]*");
+    private static final Pattern INLINE_OPTION_SPLIT = Pattern.compile("(?<=\\S)\\s+(?=[A-Za-z][.、)．）:：])");
+    private static final Pattern INLINE_DELIMITER_SPLIT = Pattern.compile("\\s*[;；|]\\s*");
     private static final Pattern OCS_OTHER_SEPARATOR = Pattern.compile("\\s*(?:===|---|###|\\||;|；)\\s*");
     private static final Pattern NUMBERING = Pattern.compile("^(?:[-+*•]|\\d{1,3}[.)、．])[ \\t]+");
     private static final Pattern BLANK_LABEL =
@@ -87,7 +89,7 @@ public final class AnswerFormatter {
             case "multiple" -> formatChoice(text, options, true);
             case "judgement" -> formatJudgement(text);
             case "completion" -> formatCompletion(text);
-            default -> sanitizeLine(text);
+            default -> sanitizeLine(OCS_OTHER_SEPARATOR.matcher(text).replaceAll("，"));
         };
     }
 
@@ -281,18 +283,13 @@ public final class AnswerFormatter {
      * 解析选项范围, 用于过滤错误字母; 无法解析时返回 null 表示不限制
      */
     private static Set<String> validLetters(String options) {
-        if (options == null || options.isBlank()) {
+        List<String> items = splitOptionItems(options);
+        if (items.isEmpty()) {
             return null;
         }
-        String[] lines = options.split("\\R");
         Set<String> markers = new LinkedHashSet<>();
-        int count = 0;
-        for (String line : lines) {
-            if (line.isBlank()) {
-                continue;
-            }
-            count++;
-            Matcher matcher = OPTION_MARKER.matcher(line);
+        for (String item : items) {
+            Matcher matcher = OPTION_MARKER.matcher(item);
             if (matcher.find()) {
                 markers.add(matcher.group(1).toUpperCase(Locale.ROOT));
             }
@@ -301,10 +298,48 @@ public final class AnswerFormatter {
             return markers;
         }
         Set<String> letters = new LinkedHashSet<>();
-        for (int i = 0; i < Math.min(count, 26); i++) {
+        for (int i = 0; i < Math.min(items.size(), 26); i++) {
             letters.add(String.valueOf((char) ('A' + i)));
         }
         return letters;
+    }
+
+    /**
+     * 拆分选项列表: 支持按换行拆分, 同时兼容单行 "A. 甲 B. 乙" 或分号/竖线分隔格式
+     */
+    private static List<String> splitOptionItems(String options) {
+        List<String> lines = new ArrayList<>();
+        if (options == null || options.isBlank()) {
+            return lines;
+        }
+        for (String line : options.split("\\R")) {
+            if (!line.isBlank()) {
+                lines.add(line.trim());
+            }
+        }
+        if (lines.size() == 1) {
+            String single = lines.get(0);
+            String[] byInlineMarker = INLINE_OPTION_SPLIT.split(single);
+            if (byInlineMarker.length > 1) {
+                lines.clear();
+                for (String part : byInlineMarker) {
+                    if (!part.isBlank()) {
+                        lines.add(part.trim());
+                    }
+                }
+            } else {
+                String[] byDelimiter = INLINE_DELIMITER_SPLIT.split(single);
+                if (byDelimiter.length > 1) {
+                    lines.clear();
+                    for (String part : byDelimiter) {
+                        if (!part.isBlank()) {
+                            lines.add(part.trim());
+                        }
+                    }
+                }
+            }
+        }
+        return lines;
     }
 
     private static boolean isValidLetter(String letter, Set<String> valid) {
@@ -340,7 +375,7 @@ public final class AnswerFormatter {
         segments.add(normalizedAnswer);
 
         char nextLetter = 'A';
-        for (String line : options.split("\\R")) {
+        for (String line : splitOptionItems(options)) {
             if (line.isBlank()) {
                 continue;
             }
