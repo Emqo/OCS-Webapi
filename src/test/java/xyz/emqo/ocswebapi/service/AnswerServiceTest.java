@@ -167,4 +167,88 @@ class AnswerServiceTest {
         server.verify();
     }
 
+    @Test
+    void sendsMultimodalRequestWhenVisionEnabledAndSeparatesCacheByImage() {
+        DeepSeekConfig config = createDeepSeekConfig();
+        config.getVision().setEnabled(true);
+        config.getVision().setUrl("https://api.vision.test/chat/completions");
+        config.getVision().setKey("sk-vision-key");
+        config.getVision().setModel("qwen-vl-max");
+
+        KnowledgeService kb = createKnowledgeService();
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+
+        String img1 = "data:image/png;base64,AAAA";
+        String img2 = "data:image/png;base64,BBBB";
+
+        server.expect(once(), requestTo("https://api.vision.test/chat/completions"))
+                .andExpect(content().string(containsString("\"type\":\"image_url\"")))
+                .andExpect(content().string(containsString(img1)))
+                .andExpect(content().string(containsString("[图片1]")))
+                .andRespond(withSuccess("""
+                        {"choices":[{"message":{"content":"A"},"finish_reason":"stop"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        server.expect(once(), requestTo("https://api.vision.test/chat/completions"))
+                .andExpect(content().string(containsString(img2)))
+                .andRespond(withSuccess("""
+                        {"choices":[{"message":{"content":"B"},"finish_reason":"stop"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        AnswerService service = new AnswerService(config, builder.build(), objectMapper, kb);
+
+        SearchRequest req1 = new SearchRequest();
+        req1.setTitle("求下图公式的值");
+        req1.setSuggestionTitle("求下图公式的值 [图片1]");
+        req1.setType("single");
+        req1.setOptions("A. 1\nB. 2");
+        req1.setImages(List.of(img1));
+
+        ApiResponse r1 = service.searchAnswer(req1);
+        assertEquals(1, r1.getCode());
+        assertEquals("A", r1.getData().getAnswer());
+
+        // 题干文字相同但图片不同, 不应命中旧缓存
+        SearchRequest req2 = new SearchRequest();
+        req2.setTitle("求下图公式的值");
+        req2.setSuggestionTitle("求下图公式的值 [图片1]");
+        req2.setType("single");
+        req2.setOptions("A. 1\nB. 2");
+        req2.setImages(List.of(img2));
+
+        ApiResponse r2 = service.searchAnswer(req2);
+        assertEquals(1, r2.getCode());
+        assertEquals("B", r2.getData().getAnswer());
+        server.verify();
+    }
+
+    @Test
+    void fallsBackToTextWhenVisionDisabledEvenWithImages() {
+        DeepSeekConfig config = createDeepSeekConfig();
+        config.getVision().setEnabled(false);
+
+        KnowledgeService kb = createKnowledgeService();
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+
+        server.expect(once(), requestTo("https://api.deepseek.test/chat/completions"))
+                .andExpect(content().string(containsString("求导数 [图片1]")))
+                .andRespond(withSuccess("""
+                        {"choices":[{"message":{"content":"2x"},"finish_reason":"stop"}]}
+                        """, MediaType.APPLICATION_JSON));
+
+        AnswerService service = new AnswerService(config, builder.build(), objectMapper, kb);
+        SearchRequest req = new SearchRequest();
+        req.setTitle("求导数 https://img.example.com/1.png");
+        req.setSuggestionTitle("求导数 [图片1]");
+        req.setType("completion");
+        req.setImages(List.of("data:image/png;base64,CCCC"));
+
+        ApiResponse resp = service.searchAnswer(req);
+        assertEquals(1, resp.getCode());
+        assertEquals("2x", resp.getData().getAnswer());
+        server.verify();
+    }
+
 }

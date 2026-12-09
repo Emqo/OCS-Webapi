@@ -139,32 +139,53 @@ jobs:
         run: |
           $tag = "${{ steps.meta.outputs.tag }}"
           $version = "${{ steps.meta.outputs.version }}"
-          $notes = @"
-          # $tag · 本地文件夹知识库（RAG）与全面重构优化
+          $notes = @'
+          # __TAG__ · 适配 OCS 图片/公式题多模态协议
 
-          ## 新增功能
-          - **本地文件夹知识库（纯 RAG 增强）**：将文件放入程序同级 `knowledge/` 目录（支持任意子目录递归）即自动索引生效，零外部数据库依赖
-          - 支持 `.txt` / `.md`（自动探测 UTF-8 & GB18030）、`.json` / `.csv` / `.pdf` / `.docx` / `.xlsx`
-          - 内置轻量级中英混合分词 + BM25 倒排检索，命中高相关片段后自动注入 DeepSeek 上下文
-          - 支持目录文件指纹自动热重载（自动忽略隐藏文件与 Office `~$` 锁文件）与单文件异常容错
-          - 新增知识库管理与调试接口：`GET /api/kb/status`、`POST /api/kb/reload`、`GET /api/kb/search?q=...`
+          ## 新增与优化
+          - **适配 OCS 新版图片/公式题优化协议**：`POST /api/search` 新增接收 `images`（base64 图片数组）、`suggestion_title`、`suggestion_options` 字段，导入新版题库配置即可消除 OCS 图片题兼容性警告
+          - **多模态看图/公式解题**：新增 `deepseek.api.vision` 配置（支持 OpenAI 兼容 `image_url` 协议），主模型支持视觉可直接开启，也可单独配置视觉模型（如 Qwen-VL / Gemini / GPT-4o）；未开启时自动平滑降级为纯文本作答
+          - **图片指纹缓存隔离**：带图题目使用图片内容 SHA-256 指纹参与缓存 Key，同题干不同图片的题目不会串答案
+          - **本地文件夹知识库（纯 RAG）**：支持 `.txt` / `.md` / `.json` / `.csv` / `.pdf` / `.docx` / `.xlsx`、子目录递归扫描与自动热重载
 
-          ## 缺陷修复与稳定性提升
-          - 移除冗余的 WebFlux 与 Fastjson2 依赖，统一迁移至 Spring Boot 内置 `RestClient` + Jackson
-          - 新增全局异常处理器，参数缺失、JSON 非法等错误统一返回 OCS 兼容的 `{code: 0, message: "..."}`
-          - 新增可选接口访问鉴权 `api.auth-token`（支持 Bearer / X-API-Key / `?token=`）与可配置 CORS
-          - 缓存升级为 Caffeine 并发原子加载（防击穿）、空答案不缓存、知识库重载后自动失效
-          - 新增上游 DeepSeek 429 / 5xx / 瞬时超时指数退避重试与最大并发数限制
-          - 修复 `AnswerFormatter` 单行选项拆分、数学乘法 `*` 误删、`other` 分隔符清洗等边界问题
-          - 单元测试扩展至 49 项并全部通过
+          ## OCS 最新题库配置（支持图片/公式优化）
+
+          ```json
+          [
+            {
+              "name": "DeepSeek AI题库",
+              "homepage": "http://localhost:8080",
+              "url": "http://localhost:8080/api/search",
+              "method": "post",
+              "contentType": "json",
+              "type": "fetch",
+              "data": {
+                "title": "${title}",
+                "type": "${type}",
+                "options": "${options}",
+                "images": {
+                  "handler": "return (env) => env.images || []"
+                },
+                "suggestion_title": {
+                  "handler": "return (env) => env.suggestion_title || ''"
+                },
+                "suggestion_options": {
+                  "handler": "return (env) => env.suggestion_options || ''"
+                }
+              },
+              "handler": "return (res) => res.code === 1 ? [res.data.question, res.data.answer] : [res.message, undefined]"
+            }
+          ]
+          ```
 
           ## 下载与使用
 
           提供三种运行方式（均与同目录 `application.yml` 和 `knowledge/` 文件夹配合使用）：
-          1. **Windows 绿色免装 Java 版**：下载 `ocs-webapi-$version-win-x64.zip`，解压后填好 `application.yml` 中的 `deepseek.api.key`，直接双击 `ocs-webapi.exe`
-          2. **Windows 单文件 EXE（需本机 Java 17+）**：下载 `ocs-webapi-$version.exe` 与 `application.yml` 放同一目录，双击运行
-          3. **跨平台 JAR（需 Java 17+）**：下载 `ocs-webapi-$version.jar` 与 `application.yml` 放同一目录，执行 `java -jar ocs-webapi-$version.jar`
-          "@
+          1. **Windows 绿色免装 Java 版**：下载 `ocs-webapi-__VERSION__-win-x64.zip`，解压后填好 `application.yml` 中的 `deepseek.api.key`，直接双击 `ocs-webapi.exe`
+          2. **Windows 单文件 EXE（需本机 Java 17+）**：下载 `ocs-webapi-__VERSION__.exe` 与 `application.yml` 放同一目录，双击运行
+          3. **跨平台 JAR（需 Java 17+）**：下载 `ocs-webapi-__VERSION__.jar` 与 `application.yml` 放同一目录，执行 `java -jar ocs-webapi-__VERSION__.jar`
+          '@
+          $notes = $notes.Replace('__TAG__', $tag).Replace('__VERSION__', $version)
 
           $notesFile = "target/release-notes.md"
           Set-Content -Path $notesFile -Value $notes -Encoding UTF8
@@ -178,8 +199,8 @@ jobs:
 
           gh release view $tag 2>$null
           if ($LASTEXITCODE -eq 0) {
-            gh release edit $tag --title "$tag · 本地知识库与全面优化" --notes-file $notesFile
+            gh release edit $tag --title "$tag · 图片/公式题多模态与本地知识库" --notes-file $notesFile
             gh release upload $tag @assets --clobber
           } else {
-            gh release create $tag @assets --title "$tag · 本地知识库与全面优化" --notes-file $notesFile
+            gh release create $tag @assets --title "$tag · 图片/公式题多模态与本地知识库" --notes-file $notesFile
           }

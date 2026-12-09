@@ -65,6 +65,11 @@ public class DeepSeekConfig {
      */
     private Cache cache = new Cache();
 
+    /**
+     * 图片/公式多模态视觉配置(可选)
+     */
+    private Vision vision = new Vision();
+
     public int effectiveTimeoutSeconds() {
         return timeoutSeconds > 0 ? timeoutSeconds : 60;
     }
@@ -101,6 +106,51 @@ public class DeepSeekConfig {
 
         public long effectiveExpireHours() {
             return expireHours > 0 ? expireHours : 24;
+        }
+    }
+
+    @Data
+    public static class Vision {
+
+        /**
+         * 是否启用图片/公式多模态看图解题(OpenAI 兼容 image_url 协议)
+         */
+        private boolean enabled = false;
+
+        /**
+         * 视觉模型 API 地址(留空则复用 deepseek.api.url)
+         */
+        private String url = "";
+
+        /**
+         * 视觉模型 API Key(留空则复用 deepseek.api.key)
+         */
+        private String key = "";
+
+        /**
+         * 视觉模型名称(留空则复用 deepseek.api.model)
+         */
+        private String model = "";
+
+        /**
+         * 单题最多发送给模型的图片数量上限
+         */
+        private int maxImages = 6;
+
+        public String effectiveUrl(DeepSeekConfig root) {
+            return url != null && !url.isBlank() ? url.trim() : root.getUrl();
+        }
+
+        public String effectiveKey(DeepSeekConfig root) {
+            return key != null && !key.isBlank() ? key.trim() : root.getKey();
+        }
+
+        public String effectiveModel(DeepSeekConfig root) {
+            return model != null && !model.isBlank() ? model.trim() : root.getModel();
+        }
+
+        public int effectiveMaxImages() {
+            return maxImages > 0 ? Math.min(maxImages, 16) : 6;
         }
     }
 

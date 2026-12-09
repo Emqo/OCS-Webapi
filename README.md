@@ -31,8 +31,8 @@
 
 打包完成后，`target/` 目录中包含：
 
-- `ocs-webapi-0.0.4.jar`：程序主 jar 包
-- `application.yml`：默认配置文件，包含 API key、模型、安全鉴权及知识库配置
+- `ocs-webapi-0.0.5.jar`：程序主 jar 包
+- `application.yml`：默认配置文件，包含 API key、模型、安全鉴权、多模态视觉及知识库配置
 
 ---
 
@@ -76,6 +76,15 @@ deepseek:
       enabled: true
       max-size: 1000
       expire-hours: 24
+    vision:
+      # 图片/公式多模态看图解题(适配 OCS 新版图片题优化)
+      # 若主模型本身支持视觉, 设为 true 即可(下方 url/key/model 留空将复用主配置)
+      # 若主模型仅支持纯文本, 可单独配置一个 OpenAI 兼容视觉模型(如 Qwen-VL / Gemini / GPT-4o)
+      enabled: false
+      url: ""
+      key: ""
+      model: ""
+      max-images: 6
 
 knowledge:
   # 是否启用本地文件夹知识库(纯 RAG 增强)
@@ -110,19 +119,19 @@ spring:
 
 Release 页面提供三种运行方式（均与同目录的 `application.yml` 及 `knowledge/` 文件夹配合使用）：
 
-1. **Windows 绿色免装 Java 版**：下载 `ocs-webapi-0.0.4-win-x64.zip`，解压后填好 `application.yml` 中的 `deepseek.api.key`，直接双击 `ocs-webapi.exe`。
-2. **Windows 单文件 EXE（需本机 Java 17+）**：下载 `ocs-webapi-0.0.4.exe` 与 `application.yml` 放同一目录，双击运行。
-3. **跨平台 JAR（需 Java 17+）**：下载 `ocs-webapi-0.0.4.jar` 与 `application.yml` 放同一目录，执行：
+1. **Windows 绿色免装 Java 版**：下载 `ocs-webapi-0.0.5-win-x64.zip`，解压后填好 `application.yml` 中的 `deepseek.api.key`，直接双击 `ocs-webapi.exe`。
+2. **Windows 单文件 EXE（需本机 Java 17+）**：下载 `ocs-webapi-0.0.5.exe` 与 `application.yml` 放同一目录，双击运行。
+3. **跨平台 JAR（需 Java 17+）**：下载 `ocs-webapi-0.0.5.jar` 与 `application.yml` 放同一目录，执行：
 
 ```bash
-java -jar ocs-webapi-0.0.4.jar
+java -jar ocs-webapi-0.0.5.jar
 ```
 
 程序启动后，会监听配置文件中指定的端口（默认 8080），自动扫描 `./knowledge` 文件夹并提供题库接口。
 
 ## 题库接口配置示例
 
-在 OCS 脚本中添加以下题库配置：
+在 OCS 脚本中添加以下题库配置（**推荐最新版 POST 配置，已完整适配 OCS 图片/公式题优化，不会触发兼容性警告**）：
 
 ```json
 [
@@ -130,20 +139,30 @@ java -jar ocs-webapi-0.0.4.jar
     "name": "DeepSeek AI题库",
     "homepage": "http://localhost:8080",
     "url": "http://localhost:8080/api/search",
-    "method": "get",
+    "method": "post",
     "contentType": "json",
     "type": "fetch",
     "data": {
       "title": "${title}",
       "type": "${type}",
-      "options": "${options}"
+      "options": "${options}",
+      "images": {
+        "handler": "return (env) => env.images || []"
+      },
+      "suggestion_title": {
+        "handler": "return (env) => env.suggestion_title || ''"
+      },
+      "suggestion_options": {
+        "handler": "return (env) => env.suggestion_options || ''"
+      }
     },
     "handler": "return (res) => res.code === 1 ? [res.data.question, res.data.answer] : [res.message, undefined]"
   }
 ]
 ```
 
-也支持 POST 方式（JSON body，字段同上）；若启用了 `api.auth-token`，可在 URL 后拼接 `?token=你的密钥` 或在请求头传入 `Authorization: Bearer 你的密钥` / `X-API-Key: 你的密钥`。
+> - 若需要真正看图/识别公式解题，请在 `application.yml` 中将 `deepseek.api.vision.enabled` 设为 `true`（主模型不支持视觉时，可单独填写支持视觉的 OpenAI 兼容模型地址与 Key）；未开启时会自动平滑降级为纯文本作答。
+> - 同时也向后兼容旧版 GET / POST（仅传 `title` / `type` / `options`）；若启用了 `api.auth-token`，可在 URL 后拼接 `?token=你的密钥` 或在请求头传入 `Authorization: Bearer 你的密钥` / `X-API-Key: 你的密钥`。
 
 > 提示：若浏览器提示跨域失败，可在 OCS 题库配置里把 `type` 改为 `"GM_xmlhttpRequest"`（油猴脚本需在头部添加 `@connect localhost`）。
 

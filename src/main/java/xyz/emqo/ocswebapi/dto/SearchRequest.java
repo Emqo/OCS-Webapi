@@ -6,10 +6,13 @@
  */
 package xyz.emqo.ocswebapi.dto;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
+import java.util.List;
+
 /**
- * 搜题请求
+ * 搜题请求(兼容 OCS 基础字段与图片/公式优化字段)
  */
 @Data
 public class SearchRequest {
@@ -29,5 +32,22 @@ public class SearchRequest {
      * 题目选项，多个选项用\n分隔
      */
     private String options;
+
+    /**
+     * OCS 图片题优化: base64 data URL 数组, 顺序对应 [图片1]、[图片2]...
+     */
+    private List<String> images;
+
+    /**
+     * OCS 图片题优化: 题干中图片 URL 替换为 [图片N] 占位符后的文本
+     */
+    @JsonProperty("suggestion_title")
+    private String suggestionTitle;
+
+    /**
+     * OCS 图片题优化: 选项中图片 URL 替换为 [图片N] 占位符后的文本
+     */
+    @JsonProperty("suggestion_options")
+    private String suggestionOptions;
 
 }

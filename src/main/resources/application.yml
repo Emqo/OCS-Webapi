@@ -33,6 +33,15 @@ deepseek:
       enabled: true
       max-size: 1000
       expire-hours: 24
+    vision:
+      # 图片/公式多模态看图解题(适配 OCS 新版图片题优化)
+      # 若主模型本身支持视觉, 设为 true 即可(下方 url/key/model 留空将复用主配置)
+      # 若主模型仅支持纯文本, 可单独配置一个 OpenAI 兼容视觉模型(如 Qwen-VL / Gemini / GPT-4o)
+      enabled: false
+      url: ""
+      key: ""
+      model: ""
+      max-images: 6
 
 knowledge:
   # 是否启用本地文件夹知识库(纯 RAG 增强)
